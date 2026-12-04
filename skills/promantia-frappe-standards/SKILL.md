@@ -32,6 +32,8 @@ Think in this order: **is it correct, is it secure, is it easy to maintain.** Th
 
 Pick the simplest way to customise (section 5.2): settings only (Custom Field, Property Setter, Workflow, Notification exported as filtered fixtures), then `doc_events`, then `override_doctype_class` (inherit, call `super()`, check that no other app overrides the same DocType), then `override_whitelisted_methods`. Never edit, monkey-patch or copy core code (CUS-11). Copied code stops getting Frappe's fixes.
 
+If an app already has monkey-patches that cannot move to a hook yet (CUS-09), put them in a core patch register: one `CorePatch` entry for each patch, a "Disable …" checkbox, rebinding of `from … import` copies, and a fingerprint check after `migrate` that reports upstream changes. Read `references/core-patch-register.md` before you add or review one. The register does not make a new monkey-patch acceptable when a hook can do the work.
+
 Use these patterns. Each one exists because its opposite caused real bugs.
 
 **Off switch (CUS-01, CUS-02).**
@@ -161,4 +163,5 @@ Section 19 of the reference lists 20 of them. The ones that most often decide a 
   - Appendix B (glossary);
   - Appendix C (project CLAUDE.md template).
 - `references/audit-lessons.md`: real breaks and fixes, by rule.
+- `references/core-patch-register.md`: how to contain existing monkey-patches (CUS-09, CUS-11): register, off switches, rebinding and an upgrade fingerprint check.
 - `scripts/scan_standards.py`: read-only static scanner (Python AST plus JS patterns) covering about 40 rules that a script can detect.
