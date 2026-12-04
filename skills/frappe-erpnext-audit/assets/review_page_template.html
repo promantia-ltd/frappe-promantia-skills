@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__CLIENT__ Audit Review</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an audit report for client management and developers; calm, exact, scannable
+   IDEA the bound audit file: a blue cover band, a findings tally, then tabbed sections with one card per finding
+   PICTURE the severity-by-area tally grid: every finding drawn as a square, grouped by area, coloured by severity
+   COLOUR Promantia brand: white ground, royal blue #143E9F, orange accent #F47B2A, charcoal ink; severities in a fixed ramp
+   TYPE Montserrat 700/800 headings + Inter text
+   LAYOUT laptop: cover band with title left, tally right; tabs below. Phone: title, tally, tabs that wrap */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10141f);--ink:light-dark(#2F3542,#e4e7ee);--muted:light-dark(#5b6272,#a3aab8);--line:light-dark(#E6E8EC,#2a3142);--panel:light-dark(#f7f8fa,#171d2b);--blue:light-dark(#143E9F,#7ea2ff);--band:#143E9F;--orange:#F47B2A;--crit:light-dark(#9b1c1c,#ff8a8a);--high:light-dark(#c2410c,#ffab70);--med:light-dark(#a16207,#f2cc60);--low:light-dark(#1d4ed8,#93b4ff);--info:light-dark(#4b5563,#b4bac6)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:Montserrat,Inter,sans-serif;line-height:1.15;letter-spacing:-.01em}
+a{color:var(--blue)}
+.band{padding:clamp(24px,4vw,52px) max(5vw,16px)}
+.cover{background:var(--band);color:#fff;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center}
+.cover h1{font-size:clamp(30px,4.4vw,48px);font-weight:800;margin:0 0 12px;text-wrap:balance}
+.cover p{margin:0 0 10px;max-width:62ch;color:#dfe6fb}
+.conf{display:inline-block;border:1px solid #ffffff66;border-radius:4px;padding:2px 8px;font-size:13px;margin-bottom:14px}
+.alert{background:#ffffff14;border-left:4px solid var(--orange);padding:10px 14px;margin-top:14px;border-radius:4px;color:#fff}
+.tally{background:#ffffff10;border-radius:6px;padding:16px}
+.tally h2{font-size:17px;margin:0 0 10px;color:#fff}
+.trow{display:grid;grid-template-columns:minmax(7.5em,auto) minmax(0,1fr) 2.5em;gap:10px;align-items:center;margin:5px 0;font-size:14px}
+.trow .sq{display:flex;flex-wrap:wrap;gap:3px}
+.trow i{width:12px;height:12px;border-radius:2px;display:block}
+.trow b{text-align:right;font-variant-numeric:tabular-nums}
+.legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;font-size:13px;color:#dfe6fb}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;background:var(--c)}
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:2px;padding:6px max(5vw,16px)}
+.tabs button{font:600 14px Inter,sans-serif;color:var(--muted);background:none;border:0;border-bottom:3px solid transparent;padding:10px 10px;min-height:44px;cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--blue);border-bottom-color:var(--orange)}
+.tabs button:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+main{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,36px) max(5vw,16px) 60px}
+.md{max-width:78ch}
+.md h1{font-size:30px}.md h2{font-size:24px;margin-top:1.6em}.md h3{font-size:19px}
+.md table{border-collapse:collapse;font-size:14px;margin:12px 0}
+.md th{background:var(--band);color:#fff;text-align:left}
+.md th,.md td{border:1px solid var(--line);padding:6px 9px;vertical-align:top}
+.md pre,.card pre{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:12px;font-size:13px;line-height:1.45}
+.tw{overflow-x:auto;max-width:100%}
+pre{overflow-x:auto}
+code{overflow-wrap:anywhere;font-size:.92em}
+.note{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--orange);border-radius:4px;padding:12px 16px;margin:0 0 22px;font-size:15px}
+.cards{display:grid;gap:16px;margin-top:20px}
+.card{border:1px solid var(--line);border-radius:6px;padding:16px 18px;background:var(--bg)}
+.card header{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:8px}
+.card h3{font-size:18px;margin:0;flex:1 1 20em}
+.tag{font:600 12px Inter,sans-serif;border:1px solid currentColor;border-radius:4px;padding:1px 7px;white-space:nowrap}
+.id{font:600 13px ui-monospace,monospace;color:var(--muted)}
+.card dl{display:grid;grid-template-columns:minmax(8.5em,auto) minmax(0,1fr);gap:6px 16px;margin:0;font-size:15px}
+.card dt{font-weight:600;color:var(--muted)}
+.card dd{margin:0}
+.ref{font-size:13px;color:var(--muted);margin:0 0 4px}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:6px}
+.filters input,.filters select{font:16px Inter,sans-serif;padding:9px 10px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);min-height:44px}
+.filters input[type=search]{flex:1 1 16em}
+.filters label{display:flex;gap:6px;align-items:center;white-space:nowrap}
+.count{color:var(--muted);font-size:14px}
+footer{border-top:1px solid var(--line);color:var(--muted);font-size:13px;padding:18px max(5vw,16px)}
+@media(max-width:760px){.cover{grid-template-columns:minmax(0,1fr)}.card dl{grid-template-columns:minmax(0,1fr)}.card dt{margin-top:6px}}
+@media(prefers-reduced-motion:no-preference){.card{transition:border-color .15s}.card:hover{border-color:var(--blue)}}
+</style>
+</head>
+<body>
+<section class="band cover">
+  <div>
+    <span class="conf">__CLIENT__ Confidential · Audit by Promantia · __DATE__</span>
+    <h1>__CLIENT__ ERPNext audit review</h1>
+    <p id="lede">We checked the live ERPNext system without changing anything. We read the custom code that runs in production, the settings, how the system is used, the error logs and the links to other systems. We also checked the custom code against the Promantia coding standards.</p>
+    <div class="alert" id="critical-callout"></div>
+  </div>
+  <div class="tally" aria-label="Findings by area and severity">
+    <h2 id="tally-title">Findings by area</h2>
+    <div id="tally"></div>
+    <div class="legend" id="legend"></div>
+  </div>
+</section>
+<nav class="tabs" role="tablist" aria-label="Report sections" id="tabs"></nav>
+<main id="main"></main>
+<footer>
+  <p><strong>How to use this page.</strong> Start with Overview. Each tab explains one area, then shows one card for each finding. Each card says how serious the finding is and how sure we are. "All findings" lists every finding, and you can search and filter it. You can move between tabs with the left and right arrow keys.</p>
+  <p><strong>Where this comes from.</strong> This page is built from the findings list (risk_register.csv) and the full reports in the audit folder. Code shown on the cards is copied exactly from the custom app version that runs in production (__COMMIT__). Numbers are totals read from the live site. We did not change any data, and the page holds no personal data.</p>
+</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script id="data" type="application/json">/*__DATA__*/null</script>
+<script>
+{
+const D = JSON.parse(document.getElementById("data").textContent);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sevVar = {Critical:"--crit",High:"--high",Medium:"--med",Low:"--low",Info:"--info"};
+const byId = Object.fromEntries(D.rows.map(r => [r.ID, r]));
+const rendered = {};
+
+const counts = D.severities.map(s => [s, D.rows.filter(r => r.Severity === s).length]);
+const crit = D.rows.filter(r => r.Severity === "Critical");
+document.getElementById("critical-callout").innerHTML = crit.length
+  ? `<strong>${crit.length} Critical finding${crit.length > 1 ? "s" : ""} to fix now:</strong> ` + crit.map(r => `${esc(r.ID)} ${esc((r.page||{}).title || r.Title)}`).join("; ")
+  : "No Critical findings are open.";
+document.getElementById("lede").textContent += ` ${D.rows.length} findings: ` + counts.filter(c => c[1]).map(c => `${c[1]} ${c[0]}`).join(", ") + ".";
+
+const areaTabs = D.tabs.filter(t => t.ids.length && t.key !== "all" && t.key !== "security");
+const secTab = D.tabs.find(t => t.key === "security");
+const tallyGroups = [secTab, ...areaTabs].filter(Boolean);
+document.getElementById("tally").innerHTML = tallyGroups.map(t => {
+  const rows = t.ids.map(i => byId[i]).sort((a, b) => D.severities.indexOf(a.Severity) - D.severities.indexOf(b.Severity));
+  return `<div class="trow"><span>${esc(t.label)}</span><span class="sq">${rows.map(r => `<i style="background:var(${sevVar[r.Severity] || "--info"})" title="${esc(r.ID)} ${esc(r.Severity)}"></i>`).join("")}</span><b>${rows.length}</b></div>`;
+}).join("");
+document.getElementById("tally-title").textContent = "Findings by area. One square is one finding. A finding can show in Security and in its own area.";
+document.getElementById("legend").innerHTML = counts.map(([s, n]) => `<span style="--c:var(${sevVar[s]})">${s} ${n}</span>`).join("");
+
+function card(r) {
+  const p = r.page || {};
+  const color = `var(${sevVar[r.Severity] || "--info"})`;
+  const snip = r.snippet
+    ? `<p class="ref">${esc(r.snippet.ref)}</p><div class="tw"><pre><code>${esc(r.snippet.code)}</code></pre></div>`
+    : `<span class="count">No code to show for this finding.</span>`;
+  const status = [r.Status, r.Phase !== "" ? `Phase ${r.Phase}` : "", r.Effort ? `Effort ${r.Effort}` : "", r.Quick_Win === "Y" ? "Quick win" : "",
+    r.Needs_Runtime_Validation === "Y" ? "Needs runtime validation" : "", r.Related_IDs ? `Related: ${r.Related_IDs}` : ""].filter(Boolean).join(" · ");
+  return `<article class="card" id="f-${esc(r.ID)}">
+    <header><span class="id">${esc(r.ID)}</span><h3>${esc(p.title || r.Title)}</h3>
+      <span class="tag" style="color:${color}">Severity: ${esc(r.Severity)}</span>
+      <span class="tag" style="color:var(--muted)">How sure: ${esc(r.Confidence)}</span>
+      <span class="tag" style="color:var(--muted)">Risk: ${esc(r.Risk_Rating)}</span></header>
+    <dl>
+      <dt>What is wrong</dt><dd>${esc(p.issue || r.Description)}</dd>
+      <dt>Why it matters</dt><dd>${esc(p.why || r.Business_Impact)}</dd>
+      <dt>Where we found it</dt><dd>${esc(r.Evidence_Type)}: <code>${esc(r.Evidence_Location)}</code></dd>
+      <dt>Code</dt><dd>${snip}</dd>
+      <dt>How to fix it</dt><dd>${esc(p.fix || r.Recommendation)}</dd>
+      ${r.rules ? `<dt>Rules broken</dt><dd>${esc(r.rules)} <span class="count">(Promantia coding standards)</span></dd>` : ""}
+      <dt>Status</dt><dd>${esc(status)}</dd>
+    </dl></article>`;
+}
+
+function renderMd(md) {
+  if (!md) return "";
+  const html = window.marked ? marked.parse(md) : `<pre>${esc(md)}</pre>`;
+  return `<div class="md">${html}</div>`;
+}
+
+function wrapTables(el) {
+  el.querySelectorAll(".md table").forEach(t => { const w = document.createElement("div"); w.className = "tw"; t.replaceWith(w); w.appendChild(t); });
+}
+
+function drawMermaid(el) {
+  const blocks = el.querySelectorAll("code.language-mermaid");
+  if (!blocks.length || !window.mermaid) return;
+  blocks.forEach(b => { const d = document.createElement("div"); d.className = "mermaid tw"; d.textContent = b.textContent; b.parentElement.replaceWith(d); });
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches && document.documentElement.dataset.theme !== "light" || document.documentElement.dataset.theme === "dark";
+  mermaid.initialize({startOnLoad: false, theme: dark ? "dark" : "default", securityLevel: "strict"});
+  mermaid.run({nodes: el.querySelectorAll(".mermaid")}).catch(() => {});
+}
+
+function filterBar() {
+  const opts = D.severities.map(s => `<option>${s}</option>`).join("");
+  const areas = D.tabs.filter(t => t.ids.length && t.key !== "all").map(t => `<option value="${t.key}">${esc(t.label)}</option>`).join("");
+  return `<div class="filters"><input type="search" id="q" placeholder="Search by ID, words, DocType, file or rule" aria-label="Search findings">
+    <select id="fs" aria-label="Severity"><option value="">All severities</option>${opts}</select>
+    <select id="fa" aria-label="Area"><option value="">All areas</option>${areas}</select>
+    <label><input type="checkbox" id="fq"> Quick wins only</label></div><p class="count" id="fc"></p><div class="cards" id="fl"></div>`;
+}
+
+function applyFilters() {
+  const q = document.getElementById("q").value.toLowerCase(), s = document.getElementById("fs").value,
+    a = document.getElementById("fa").value, qw = document.getElementById("fq").checked;
+  const areaIds = a ? new Set(D.tabs.find(t => t.key === a).ids) : null;
+  const rows = D.rows.filter(r => (!s || r.Severity === s) && (!areaIds || areaIds.has(r.ID)) && (!qw || r.Quick_Win === "Y") &&
+    (!q || [r.ID, r.Title, (r.page||{}).title, r.DocType_Event, r.Evidence_Location, r.Description, r.Related_IDs, r.rules].join(" ").toLowerCase().includes(q)));
+  document.getElementById("fc").textContent = `${rows.length} of ${D.rows.length} findings`;
+  document.getElementById("fl").innerHTML = rows.map(card).join("");
+}
+
+function renderTab(t) {
+  const el = document.createElement("section");
+  el.id = `panel-${t.key}`; el.setAttribute("role", "tabpanel"); el.setAttribute("aria-labelledby", `tab-${t.key}`); el.hidden = true;
+  let html = "";
+  if (t.key === "known") html += `<div class="note">No known problems were reported to us before the audit. This tab traces the main errors we found in the production logs back to their cause.</div>`;
+  html += renderMd(t.md);
+  if (t.filters) html += filterBar();
+  else if (t.ids.length) html += `<h2>Findings (${t.ids.length})</h2><div class="cards">${t.ids.map(i => card(byId[i])).join("")}</div>`;
+  el.innerHTML = html;
+  document.getElementById("main").appendChild(el);
+  wrapTables(el);
+  if (t.filters) { ["q","fs","fa","fq"].forEach(id => document.getElementById(id).addEventListener("input", applyFilters)); applyFilters(); }
+  rendered[t.key] = el;
+  return el;
+}
+
+const nav = document.getElementById("tabs");
+nav.innerHTML = D.tabs.map(t => `<button role="tab" id="tab-${t.key}" aria-controls="panel-${t.key}" aria-selected="false" tabindex="-1">${esc(t.label)}${t.ids.length && t.key !== "all" ? ` (${t.ids.length})` : ""}</button>`).join("");
+const buttons = [...nav.querySelectorAll("button")];
+
+function show(key, focus) {
+  const t = D.tabs.find(x => x.key === key) || D.tabs[0];
+  buttons.forEach(b => { const on = b.id === `tab-${t.key}`; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
+  Object.values(rendered).forEach(p => p.hidden = true);
+  const panel = rendered[t.key] || renderTab(t);
+  panel.hidden = false;
+  drawMermaid(panel);
+  if (location.hash.slice(1) !== t.key) history.replaceState(null, "", `#${t.key}`);
+}
+
+buttons.forEach((b, i) => {
+  b.addEventListener("click", () => show(D.tabs[i].key));
+  b.addEventListener("keydown", e => {
+    const step = {ArrowRight: 1, ArrowLeft: -1}[e.key];
+    if (e.key === "Home" || e.key === "End") { e.preventDefault(); show(D.tabs[e.key === "Home" ? 0 : D.tabs.length - 1].key, true); }
+    if (step) { e.preventDefault(); show(D.tabs[(i + step + D.tabs.length) % D.tabs.length].key, true); }
+  });
+});
+addEventListener("hashchange", () => show(location.hash.slice(1)));
+show(location.hash.slice(1) || "overview");
+}
+</script>
+</body>
+</html>
