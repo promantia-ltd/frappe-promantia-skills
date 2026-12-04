@@ -215,7 +215,7 @@ Write the comparison into `customisation_inventory.md`: live vs second site vs s
 
 ### Phase F2: Code quality, DRY and standards compliance
 
-The baseline is the Promantia Frappe skills (`frappe-code-standards`, `quality-code-review`, `frappe-app-dev`, `code-style`). **The target repository's own conventions win where they differ.** Read each custom app's `CLAUDE.md`, `.pre-commit-config.yaml`, `pyproject.toml`, `.eslintrc` and `.editorconfig` first. For example, one project bans `_`-prefixed methods and explanatory comments, while the generic skill prefers `_` helpers. Report each conflict once in the standards matrix rather than flagging every occurrence.
+The baseline is the Promantia Frappe skills (`promantia-frappe-standards`, `frappe-code-review`, `frappe-app-dev`, `code-style`). **The target repository's own conventions win where they differ.** Read each custom app's `CLAUDE.md`, `.pre-commit-config.yaml`, `pyproject.toml`, `.eslintrc` and `.editorconfig` first. For example, one project bans `_`-prefixed methods and explanatory comments, while the generic skill prefers `_` helpers. Report each conflict once in the standards matrix rather than flagging every occurrence.
 
 #### F2.1 Hot-path query and complexity patterns (counted)
 
