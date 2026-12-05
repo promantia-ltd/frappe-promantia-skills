@@ -9,5 +9,6 @@ description: Code style rules for readable, maintainable implementation. Load th
 - Keep files under 300 lines when practical. Split by responsibility, not by arbitrary layer.
 - Prefer object-oriented code over scattered functions.
 - Put higher-order/public functions near the top of the file; keep low-level utilities at the bottom.
+- Group a long file with `# --- Section ---` (Python) or `// --- Section ---` (JS) headers. Put the header directly above the first `def`, decorator or assignment of its group, with no blank line between them. Keep the blank lines that the formatter requires above the header.
 - Write terse, simple English comments. Explain why something is surprising; do not narrate obvious code.
 - Do not add abstractions until there are repeated concrete uses.
