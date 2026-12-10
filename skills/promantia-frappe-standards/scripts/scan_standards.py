@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static scan of a custom Frappe app against the Promantia Frappe / ERPNext Coding Standards v1.2.
+"""Static scan of a custom Frappe app against the Promantia Frappe / ERPNext Coding Standards v1.3.
 
 Finds the rule breaks that a script can detect and reports each one with its rule ID and file:line.
 Every hit is a candidate: read the code before reporting it (a commit in a background job, for
@@ -31,6 +31,9 @@ LEVELS = {
 	"HK-01": "MUST", "HK-02": "MUST", "P1": "AVOID", "P4": "AVOID",
 	"JS-04": "MUST", "JS-06": "AVOID", "JS-08": "MUST", "JS-10": "SHOULD", "JS-11": "MUST", "JS-12": "SHOULD",
 	"JS-14": "MUST", "MR-5": "MUST", "JS-05": "MUST",
+	"TR-01": "MUST", "SEC-21": "MUST", "SEC-23": "MUST", "SEC-24": "MUST", "SEC-27": "MUST",
+	"SQL-14": "MUST", "SQL-15": "MUST", "PY-20": "MUST", "PY-34": "MUST", "JS-19": "MUST",
+	"HK-06": "MUST", "TST-11": "MUST", "CF-01": "MUST", "DB-06": "MUST", "VER-01": "MUST",
 }
 TITLES = {
 	"SQL-01": "Raw frappe.db.sql (use Query Builder)",
@@ -61,7 +64,7 @@ TITLES = {
 	"PY-16": "global statement",
 	"PY-31": "Built-in name used as a variable",
 	"ERR-03": "frappe.throw / msgprint text not wrapped in _()",
-	"ERR-04": "print() call",
+	"ERR-04": "print() call or positional log_error arguments",
 	"CUS-09": "Possible monkey-patch of a framework symbol",
 	"CUS-10": "required_apps missing although the app imports other apps",
 	"CUS-11": "Possible monkey-patch / copied core (see CUS-09)",
@@ -78,6 +81,21 @@ TITLES = {
 	"JS-12": "refresh_field inside a loop",
 	"JS-14": "msgprint / throw text not wrapped in __()",
 	"MR-5": "Deprecated API ($c_obj)",
+	"TR-01": "Value built inside _() / __() (f-string, +, % or .format inside the call)",
+	"SEC-21": "frappe.bold() of a value in throw / msgprint without escape_html",
+	"SEC-23": "frappe.set_user(\"Administrator\") to get past permissions",
+	"SEC-24": "DocType permission given to the All role",
+	"SEC-27": "random / uuid1 used in a token, OTP or key function (use secrets)",
+	"SQL-14": "get_all / get_list with limit 1 and no order_by",
+	"SQL-15": "SQL text in get_all / get_list fields (breaks on v16)",
+	"PY-20": "Comparison with the string \"1\" / \"0\" (v16 Single values are typed)",
+	"PY-34": "v17: user ID (owner / session.user) used as an e-mail address",
+	"JS-19": "Hand-built /app/ Desk URL (v16 uses /desk)",
+	"HK-06": "has_permission hook can return None (v16 denies access)",
+	"TST-11": "v17: FrappeTestCase / test_dependencies / frappe.flags.in_test (v16 code)",
+	"CF-01": "Custom Field shipped as a fixture (create it in code)",
+	"DB-06": "Unfiltered Custom Field / Property Setter fixture",
+	"VER-01": "pyproject.toml does not declare the supported Frappe range",
 }
 FRAMEWORK_PKGS = ("frappe", "erpnext", "hrms", "india_compliance", "payments", "lending")
 DB_READ = ("frappe.db.get_value", "frappe.db.get_all", "frappe.db.get_list", "frappe.db.exists", "frappe.db.count",
@@ -85,6 +103,13 @@ DB_READ = ("frappe.db.get_value", "frappe.db.get_all", "frappe.db.get_list", "fr
 	"frappe.get_cached_doc", "frappe.get_cached_value", "frappe.db.get_cached_value")
 WRITE_ATTRS = ("save", "insert", "submit", "cancel", "db_set", "delete")
 PERM_CALLS = ("has_permission", "check_permission", "only_for", "is_whitelisted", "validate_permission")
+SECRET_FUNC = re.compile(r"otp|token|secret|password|reset_key|api_key|nonce", re.I)
+WEAK_RANDOM = ("random.randint", "random.choice", "random.random", "random.choices", "random.randrange", "uuid.uuid1")
+V17_TEXT = [
+	("TST-11", re.compile(r"\bFrappeTestCase\b|^\s*test_dependencies\s*=|\bflags\.in_test\b")),
+	("PY-34", re.compile(r"recipients\s*=\s*\[?[^\n]*\b(\w+\.owner|session\.user|modified_by)\b")),
+	("JS-19", re.compile(r"[\"'`]/app/")),
+]
 BUILTINS = {"list", "dict", "filter", "type", "id", "str", "map", "set", "input", "max", "min", "sum", "object", "format"}
 
 hits = defaultdict(list)
@@ -167,6 +192,7 @@ def scan_python(path, rel, is_test):
 	set_parents(tree)
 	global MODULE_FUNCS
 	MODULE_FUNCS = {n.name: n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+	scan_text(src, rel, (r for r, _ in V17_TEXT))
 	lines = src.count("\n") + 1
 	if lines > 300 and not is_test:
 		add("PY-11", rel, 1, f"{lines} lines" + (" (must split)" if lines > 1000 else ""))
@@ -179,6 +205,9 @@ def scan_python(path, rel, is_test):
 		elif isinstance(node, ast.ExceptHandler) and is_broad(node):
 			body_pass = all(isinstance(b, ast.Pass) for b in node.body)
 			add("TX-02", rel, line, ("bare except" if node.type is None else "except Exception") + (" + pass" if body_pass else ""))
+		elif isinstance(node, ast.Compare) and any(
+			isinstance(c, ast.Constant) and c.value in ("0", "1") for c in node.comparators):
+			add("PY-20", rel, line, ast.unparse(node)[:60])
 		elif isinstance(node, ast.Global):
 			add("PY-16", rel, line, ", ".join(node.names))
 		elif isinstance(node, (ast.Assign, ast.AnnAssign)):
@@ -190,6 +219,14 @@ def scan_python(path, rel, is_test):
 					add("PY-31", rel, line, t.id)
 				if isinstance(t, ast.Attribute) and dotted(t).split(".")[0] in FRAMEWORK_PKGS and enclosing_function(node) is None:
 					add("CUS-09", rel, line, ast.unparse(t))
+
+
+def scan_text(text, rel, rules):
+	wanted = set(rules)
+	for i, line in enumerate(text.splitlines(), 1):
+		for rule, rx in V17_TEXT:
+			if rule in wanted and rx.search(line):
+				add(rule, rel, i, line.strip()[:70])
 
 
 def scan_function(func, rel, is_test):
@@ -316,6 +353,28 @@ def scan_call(node, rel, line):
 		add("ERR-04", rel, line)
 	if name in ("frappe.throw", "frappe.msgprint") and node.args and isinstance(node.args[0], (ast.Constant, ast.JoinedStr)):
 		add("ERR-03", rel, line, ast.unparse(node.args[0])[:60])
+	if name in ("_", "frappe._") and node.args and is_built_string(node.args[0]):
+		add("TR-01", rel, line, ast.unparse(node.args[0])[:60])
+	if name in ("frappe.throw", "frappe.msgprint"):
+		text = ast.unparse(node)
+		if "frappe.bold(" in text and "escape_html" not in text and re.search(r"frappe\.bold\((?!_\(|['\"])", text):
+			add("SEC-21", rel, line, "escape user values before bold/throw")
+	if name == "frappe.set_user" and node.args and ast.unparse(node.args[0]) in ("'Administrator'", '"Administrator"'):
+		add("SEC-23", rel, line)
+	if name == "frappe.log_error" and node.args:
+		add("ERR-04", rel, line, "positional log_error args: use title= / message= keywords")
+	if short in ("get_all", "get_list") and "fields" in kw:
+		raw = [e.value for e in ast.walk(kw["fields"]) if isinstance(e, ast.Constant) and isinstance(e.value, str)]
+		bad = [f for f in raw if "(" in f]
+		if bad:
+			add("SQL-15", rel, line, bad[0][:50])
+	if short in ("get_all", "get_list") and "order_by" not in kw and any(
+		isinstance(kw.get(k), ast.Constant) and kw[k].value == 1 for k in ("limit", "limit_page_length", "page_length")):
+		add("SQL-14", rel, line, "first/latest lookup without order_by (v15 and v16 default sorts differ)")
+	if name in WEAK_RANDOM:
+		func = enclosing_function(node)
+		if func and SECRET_FUNC.search(func.name):
+			add("SEC-27", rel, line, f"{func.name}: {name}")
 	if name == "frappe.throw" and in_broad_try(node):
 		add("TX-14", rel, line)
 	if in_loop(node):
@@ -339,11 +398,79 @@ def scan_hooks(path, rel, app_imports):
 	doc_events = names.get("doc_events")
 	if isinstance(doc_events, ast.Dict) and any(isinstance(k, ast.Constant) and k.value == "*" for k in doc_events.keys):
 		add("HK-02", rel, doc_events.lineno, "check each handler returns early for unrelated DocTypes")
+	scan_fixtures(names.get("fixtures"), rel)
 	required = names.get("required_apps")
 	declared = set(ast.literal_eval(required)) if required is not None else set()
 	missing = sorted(a for a in app_imports if a != "frappe" and a not in declared)
 	if missing:
 		add("CUS-10", rel, 1, "imports " + ", ".join(missing) + " but required_apps does not list them")
+
+
+def scan_fixtures(fixtures, rel):
+	if not isinstance(fixtures, ast.List):
+		return
+	for entry in fixtures.elts:
+		if isinstance(entry, ast.Constant):
+			doctype, filtered = entry.value, False
+		elif isinstance(entry, ast.Dict):
+			spec = {k.value: v for k, v in zip(entry.keys, entry.values) if isinstance(k, ast.Constant)}
+			doctype = getattr(spec.get("dt") or spec.get("doctype"), "value", None)
+			filtered = "filters" in spec
+		else:
+			continue
+		if doctype == "Custom Field":
+			add("CF-01", rel, entry.lineno, "fixtures overwrite client changes on every migrate")
+		if doctype in ("Custom Field", "Property Setter") and not filtered:
+			add("DB-06", rel, entry.lineno, f"{doctype} fixture has no filters")
+
+
+def returns_none_somewhere(func):
+	returns = [n for n in ast.walk(func) if isinstance(n, ast.Return)]
+	if any(r.value is None or (isinstance(r.value, ast.Constant) and r.value.value is None) for r in returns):
+		return True
+	return not func.body or not isinstance(func.body[-1], (ast.Return, ast.Raise))
+
+
+def scan_hook_functions(hooks_path, repo, hook_name, check):
+	tree = ast.parse(hooks_path.read_text(encoding="utf-8"))
+	targets = set()
+	for node in tree.body:
+		if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == hook_name:
+			try:
+				for value in ast.literal_eval(node.value).values():
+					targets.update(value if isinstance(value, list) else [value])
+			except ValueError:
+				return
+	for target in targets:
+		module, _, func_name = target.rpartition(".")
+		path = repo / (module.replace(".", "/") + ".py")
+		if not path.exists():
+			continue
+		for node in ast.parse(path.read_text(encoding="utf-8")).body:
+			if isinstance(node, ast.FunctionDef) and node.name == func_name:
+				check(node, str(path.relative_to(repo.parent)))
+
+
+def check_has_permission(func, rel):
+	if returns_none_somewhere(func):
+		add("HK-06", rel, func.lineno, f"{func.name}: end with an explicit return True / False")
+
+
+def scan_doctype_json(path, rel):
+	try:
+		meta = json.loads(path.read_text(encoding="utf-8"))
+	except (ValueError, UnicodeDecodeError):
+		return
+	if not isinstance(meta, dict) or meta.get("doctype") != "DocType":
+		return
+	if any(isinstance(p, dict) and p.get("role") == "All" for p in meta.get("permissions") or []):
+		add("SEC-24", rel, 1, meta.get("name", path.stem))
+
+
+def scan_pyproject(repo):
+	path = repo / "pyproject.toml"
+	if path.exists() and "frappe-dependencies" not in path.read_text(encoding="utf-8"):
+		add("VER-01", path.name, 1, 'add [tool.bench.frappe-dependencies] frappe = ">=15.0.0,<17.0.0"')
 
 
 def scan_doc_event_handlers(hooks_path, repo):
@@ -377,6 +504,7 @@ JS_RULES = [
 	("JS-10", re.compile(r"async\s*:\s*false")),
 	("JS-06", re.compile(r"^\s*(validate|before_save)\s*(\(|:\s*function)")),
 	("JS-14", re.compile(r"frappe\.(msgprint|throw)\s*\(\s*(['\"`])(?!\s*$)")),
+	("TR-01", re.compile(r"\b__\(\s*(`[^`]*\$\{|(['\"])[^'\"]*\2\s*\+)")),
 ]
 JS_LOOP = re.compile(r"\.forEach\s*\(|\$\.each\s*\(|\bfor\s*\(|\.map\s*\(")
 JS_CALL = re.compile(r"frappe\.call\s*\(|frappe\.db\.get_value\s*\(|frappe\.xcall\s*\(")
@@ -402,6 +530,7 @@ def scan_js(path, rel):
 				add("JS-11", rel, i, "server call near a loop (check)")
 			if "refresh_field" in line:
 				add("JS-12", rel, i, "refresh_field near a loop (check)")
+	scan_text(text, rel, ["JS-19"])
 
 
 def app_imports_of(py_files):
@@ -434,6 +563,7 @@ def main():
 		rel = str(path.relative_to(repo.parent))
 		is_test = "/tests/" in rel or path.name.startswith("test_") or "/patches/" in rel
 		if is_test and not args.include_tests:
+			scan_text(path.read_text(encoding="utf-8", errors="replace"), rel, ["TST-11"])
 			continue
 		scan_python(path, rel, is_test)
 	for path in (p for p in files if p.suffix == ".js" and not p.name.endswith(".min.js")):
@@ -442,6 +572,10 @@ def main():
 	if hooks:
 		scan_hooks(hooks, str(hooks.relative_to(repo.parent)), app_imports_of(py_files) - {repo.name})
 		scan_doc_event_handlers(hooks, repo)
+		scan_hook_functions(hooks, repo, "has_permission", check_has_permission)
+		scan_pyproject(repo)
+	for path in (p for p in files if p.suffix == ".json" and "/doctype/" in str(p)):
+		scan_doctype_json(path, str(path.relative_to(repo.parent)))
 	if "CUS-09" in hits:
 		hits["CUS-11"] = list(hits["CUS-09"])
 	report(args.max)
