@@ -88,7 +88,7 @@ WRITER_BRIEF.md: the spec sections 6–10; the output folder; the register as th
 ## 8. Standards reviewers (STD_BRIEF.md)
 
 STD_BRIEF.md:
-- Use the promantia-frappe-standards skill's `references/standards-v1.2.md` as the rule text.
+- Use the promantia-frappe-standards skill's `references/standards-v1.3.md` as the rule text.
 - Run its `scripts/scan_standards.py`.
 - Read the earlier raw files to reuse their counts.
 - The project's own rules win (rule 1.3).
