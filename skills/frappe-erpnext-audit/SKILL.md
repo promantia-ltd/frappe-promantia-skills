@@ -70,13 +70,14 @@ While they run, do non-overlapping work: read the artifact publishing guide, and
    - that nothing leaks (local paths, e-mails, coordinates, scratch-file names, credentials);
    - that the register's columns and required fields are complete.
 
-## 5. Coding standards check (Promantia v1.2)
+## 5. Coding standards check (Promantia v1.3)
 
 If the promantia-frappe-standards skill is installed, add this phase. It turns the F2 matrix into a full rule-by-rule check.
 - Run `<standards-skill>/scripts/scan_standards.py apps/<app> --json …` for mechanical candidates.
 - Two standards reviewers split the sections (see `references/briefs.md`, section 8). Each gives every rule ID a verdict (Pass / Partial / Fail / N/A) with counts, examples and related findings, and raises new findings (Q-20 onwards) only where breaking a rule has a real effect.
 - Add the new rows to the register. Write `standards_compliance.md` and `page_content/standards_map.json` (finding → rules broken). Update the totals in every report.
-- The standards' caching rules PF-01 to PF-04 clash with performance findings of the same name, so say so in both places. Call the five main rules MR-1 to MR-5 and the integration questions IQ-1 to IQ-12. Number integrations INT-n, not I-n.
+- Note the Frappe version first. Mark v15-only or v16-only rules N/A where they don't apply, but always check the v17 ⚠ rules (section 20.2), and list the v16 upgrade work from section 20.1.
+- The standards' caching and profiling rules PF-01 to PF-08 clash with performance findings of the same name, so say so in both places. Call the five main rules MR-1 to MR-5 and the integration questions IQ-1 to IQ-12. Number integrations INT-n, not I-n.
 
 ## 6. Client review page
 
