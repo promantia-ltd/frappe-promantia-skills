@@ -1,13 +1,13 @@
 ---
 name: promantia-frappe-standards
-description: Applies the Promantia Frappe / ERPNext Coding Standards v1.3 (rule IDs such as PY-01, SQL-02, TX-01, SEC-30, CUS-12, TR-01, PERM-03, P1–P15, with v15 / v16 marks and v17-critical flags) when writing, reviewing or auditing Frappe/ERPNext code. Use it whenever you write or change a controller, DocEvent hook, extend_doctype_class mixin, hooks.py, whitelisted API, client script, report, patch, custom field, background job or integration in a custom Frappe app; whenever you review a pull request or diff of Frappe code; whenever someone asks to "check against our standards", "review this PR", "is this v16-safe", "will this break on v17", or wants a compliance report on an app; and whenever a review comment should cite a rule ID. Prefer it over generic review advice for Frappe Python/JS. It complements frappe-code-review and code-style: use this one when Promantia rule IDs, MUST/SHOULD levels, version differences or the PR checklist matter.
+description: Applies the Promantia Frappe / ERPNext Coding Standards v1.3 (rule IDs such as PY-01, SQL-02, TX-01, SEC-30, CUS-12, TR-01, PERM-03, GIT-05, P1–P15, with v15 / v16 marks and v17-critical flags) when writing, reviewing or auditing Frappe/ERPNext code. Use it whenever you write or change a controller, DocEvent hook, extend_doctype_class mixin, hooks.py, whitelisted API, client script, report, patch, custom field, background job or integration in a custom Frappe app; whenever you name a repository or branch or add a changelog entry; whenever you review a pull request or diff of Frappe code; whenever someone asks to "check against our standards", "review this PR", "is this v16-safe", "will this break on v17", or wants a compliance report on an app; and whenever a review comment should cite a rule ID. It complements frappe-code-review and code-style: use this one when Promantia rule IDs, MUST/SHOULD levels, version differences or the PR checklist matter.
 ---
 
 # Promantia Frappe / ERPNext coding standards (v1.3)
 
 The full standards text, with every rule, is in `references/standards-v1.3.md`. This file tells you how to use it. Read the relevant section of the reference before you write or judge code in that area. The rule text is authoritative; the summaries here are only reminders.
 
-Version 1.3 (10 December 2026) is still a draft for review. It adds 60 rules to v1.2 and keeps every v1.2 rule ID. Rules that are new or changed in 1.3 carry `NEW` or `CHANGED` in the reference.
+Version 1.3 (10 December 2026) is still a draft for review. It adds 72 rules to v1.2 and keeps every v1.2 rule ID. Rules that are new or changed in 1.3 carry `NEW` or `CHANGED` in the reference.
 
 ## Before you start
 
@@ -16,7 +16,7 @@ Version 1.3 (10 December 2026) is still a draft for review. It adds 60 rules to 
 2. **Know the Frappe version.** Use `git -C apps/frappe describe --tags`, or the deployed commit if you know it, and read the supported range in `pyproject.toml` (VER-01). Use only APIs that exist in that version (main rule 5). If unsure, read the code in `apps/frappe` or `apps/erpnext`. Don't guess.
    - A rule with no version mark applies to v15 and v16. A rule marked **v15** or **v16** applies to that version only. Section 20.1 lists every v15/v16 difference in one table.
    - A rule marked **v17 ⚠** applies now, on every v15 and v16 project, to every new or changed line (VER-04). Treat a v17 finding as a MUST, with High severity. Section 20.2 lists the searches.
-   - If an app supports v15 and v16 from one branch, use the form that works on both (usually Query Builder, Frappe helpers or keyword arguments). Otherwise keep one branch per major version (VER-02).
+   - If an app supports v15 and v16 from one branch, use the form that works on both (usually Query Builder, Frappe helpers or keyword arguments). Otherwise keep a protected maintenance branch (`version-15`) for the older major (VER-02).
 3. **Never run anything on a production site (WK-01).** Ask before `reinstall`, `drop-site`, `restore` or `--force`.
 
 ## The five main rules (check these first)
@@ -128,6 +128,12 @@ def update_item_quantities(material_request: str, updated_items: list):
 
 **Tests (TST-01 to TST-11).** Use the base class for the version: `FrappeTestCase` on v15; `IntegrationTestCase` / `UnitTestCase`, `EXTRA_TEST_RECORD_DEPENDENCIES` and `frappe.in_test` in v16 code (TST-04, TST-11). Rollback happens once per test class, so give per-test records unique names and don't assert on totals other tests in the class can change (TST-03). Every whitelisted method gets a negative permission test that expects `frappe.PermissionError` (TST-10). Test each customisation with its setting on and off (CUS-03, TST-07).
 
+**Repositories, branches and changelog (GIT-01 to GIT-12).**
+- Repository names: `<privacy>-<client>-<project>` or `<privacy>-frappe-<project>`, with `priv-` or `pub-`, lowercase and hyphens. A `pub-` repository holds no client data or credentials. The app inside keeps its underscore Python name.
+- Branches: `develop` (default) → `preprod` → `master`, all protected, no direct pushes, never skip a stage. 1 approval to merge into `develop`; 2 into `preprod` or `master`.
+- Work branches: `feature/<ticket-id>-<desc>` and `bugfix/<ticket-id>-<desc>` from `develop`; `hotfix/<version>-<desc>` from `master`, then merge `master` back into `preprod` and `develop`.
+- Tag every production release `vMAJOR.MINOR.PATCH`, matching the `CHANGELOG.md` heading. Add a Keep a Changelog entry under `Unreleased` in the same PR as the change.
+
 Done means `migrate` runs clean, tests pass, and pre-commit and semgrep pass (FMT-08, AUTO-01). Run them; don't assume. The author runs them. A reviewer checks the CI result (`gh run list`) and runs `pre-commit run --files <changed files>` when it is installed. If a tool is not installed (ruff, prettier, eslint, semgrep), say "not run: <tool> not installed" and report formatting issues found by reading, marked as such. Never claim a check passed that you did not run.
 
 ## When you review a pull request or diff
@@ -208,8 +214,8 @@ Section 19 of the reference lists 32 of them. The ones that most often decide a 
 
 ## Reference files
 
-- `references/standards-v1.3.md`: the full standards, with all 254 rule IDs:
-  - sections 1–22 (section 20 is the v15 / v16 / v17 version table; the review checklist is section 21 and review comments are section 22);
+- `references/standards-v1.3.md`: the full standards, with all 266 rule IDs:
+  - sections 1–22 (section 17.3–17.8 has the repository, branch and changelog rules; section 20 is the v15 / v16 / v17 version table; the review checklist is section 21 and review comments are section 22);
   - Appendix A (pull request checklist);
   - Appendix B (glossary);
   - Appendix C (project CLAUDE.md template).

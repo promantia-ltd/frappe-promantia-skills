@@ -6,7 +6,7 @@ Search this file by rule ID (for example `SEC-06`) or by section number. Rules n
 
 Status: draft. Confirm the v16 and v17 behaviour notes on a v16 bench before approval.
 
-Changes in 1.3: version marks for v15 / v16 and v17-critical flags; new Section 20 (version differences) and a "Checked by" column on every rule; v16 changes: `extend_doctype_class` mixins, commit blocked in hooks, aggregate dicts in `fields`, default sort, typed Single values, `has_permission` return, `/desk` routes, classic print formats, test class names; v17: user IDs are not e-mails; lifecycle table with naming, rename, delete and discard; JS helper naming; translation rules (4.3); custom fields in code (5.7); permissions design (9.4) and ten new security rules; `order_by`; `log_error` keywords; patch sections; per-class test rollback and negative permission tests; naming guidelines (15.2); automatic checks (17.2); performance tools and DuckDB for very large reports (8.4); version support and release checklist (18.4, 18.5).
+Changes in 1.3: version marks for v15 / v16 and v17-critical flags; new Section 20 (version differences) and a "Checked by" column on every rule; v16 changes: `extend_doctype_class` mixins, commit blocked in hooks, aggregate dicts in `fields`, default sort, typed Single values, `has_permission` return, `/desk` routes, classic print formats, test class names; v17: user IDs are not e-mails; lifecycle table with naming, rename, delete and discard; JS helper naming; translation rules (4.3); custom fields in code (5.7); permissions design (9.4) and ten new security rules; `order_by`; `log_error` keywords; patch sections; per-class test rollback and negative permission tests; naming guidelines (15.2); automatic checks (17.2); performance tools and DuckDB for very large reports (8.4); version support and release checklist (18.4, 18.5); repository naming, branch structure and workflow, branch protection, repository checklist and changelog (17.3–17.8).
 
 Changes in 1.2: Query Builder required for queries; when a commit is allowed; mass assignment and GET/POST rules; stricter `ignore_permissions`; monkey-patching banned; `db_set` allowed in a document's own post-save hooks; ERPNext number and date rules; test base class per version; project workflow, Git and AI assistant setup (Section 18).
 
@@ -27,7 +27,7 @@ Changes in 1.2: Query Builder required for queries; when a commit is allowed; ma
 - 14. Code quality and repeated code
 - 15. DocTypes, schema changes and patches (15.2 DocType and field naming)
 - 16. Testing
-- 17. Formatting, Git and pull requests (17.2 Automatic checks)
+- 17. Formatting, Git, repositories and pull requests (17.2 Automatic checks, 17.3 Repository names, 17.4 Branches, 17.5 Branch workflow, 17.6 Branch protection and reviews, 17.7 New repository checklist, 17.8 Changelog)
 - 18. Working on a project (18.4 Version support, 18.5 Release and deployment)
 - 19. Frappe behaviours that often cause bugs
 - 20. Version differences: v15, v16 and v17
@@ -868,7 +868,7 @@ def test_mark_approved_needs_write_permission(self):
             doc.mark_approved()
 ```
 
-## 17. Formatting, Git and pull requests
+## 17. Formatting, Git, repositories and pull requests
 
 ### 17.1 Formatting, Git and pull requests
 
@@ -880,7 +880,7 @@ def test_mark_approved_needs_write_permission(self):
 | FMT-04 | MUST | Keep diffs small and focused. Unrelated changes go in separate commits and PRs. | review |
 | FMT-05 | MUST | Never commit `site_config.json`, passwords, keys or `.env` files. | review |
 | FMT-06 | SHOULD | When you switch off a linter warning, add a comment saying why. | review |
-| FMT-07 | MUST | Branch names: `feat/<description>` or `fix/<description>`. Commit messages follow Conventional Commits: `feat: ...`, `fix: ...`. | review |
+| FMT-07 CHANGED | MUST | Branch names follow GIT-05 (`feature/`, `bugfix/`, `hotfix/` with the ticket ID or version). Commit messages follow Conventional Commits: `feat: ...`, `fix: ...`. | review |
 | FMT-08 | MUST | Done means: migrate runs clean, tests pass and pre-commit passes. Run them; don't assume. | review |
 
 ### 17.2 Automatic checks NEW
@@ -920,6 +920,89 @@ rules:
     severity: ERROR
     message: "NT-04: sendmail(now=True) sends before the save finishes. Let it go through the Email Queue."
     pattern: frappe.sendmail(..., now=True, ...)
+```
+
+### 17.3 Repository names NEW
+
+| ID | Level | Rule | Checked by |
+|---|---|---|---|
+| GIT-01 NEW | MUST | Client-specific repositories are named `<privacy>-<client>-<project>`. Generic or framework repositories are named `<privacy>-frappe-<project>`. | review |
+| GIT-02 NEW | MUST | The privacy prefix is `priv-` for a private repository (internal access only) or `pub-` for a public repository (can be shared externally). A `pub-` repository must contain no client data, credentials or client-specific configuration (SEC-13, FMT-05). | review |
+| GIT-03 NEW | SHOULD | Use lowercase letters only and hyphens as separators (no underscores or spaces). Keep names short but descriptive. Avoid acronyms unless they are widely recognised. Use the same terms across related repositories. | review |
+
+| Type | Format | Examples |
+|---|---|---|
+| Client-specific | `<privacy>-<client>-<project>` | `priv-proman-order-sync`, `pub-acme-invoice-generator`, `priv-techcorp-data-pipeline` |
+| Generic / framework | `<privacy>-frappe-<project>` | `priv-frappe-biometric`, `pub-frappe-reports`, `priv-frappe-auth-service` |
+
+> Repository name vs app name: the Frappe app inside the repository keeps a valid Python name with underscores, because bench and Python import it. For example, the repository `priv-acme-invoice-generator` holds the app `acme_invoice_generator`.
+
+### 17.4 Branches NEW
+
+All repositories have these branches:
+
+| Branch | Purpose | Default | Protected |
+|---|---|---|---|
+| `develop` | Development; features are integrated here | Yes | Yes |
+| `preprod` | Pre-production validation | No | Yes |
+| `master` | Production-ready code | No | Yes |
+
+| ID | Level | Rule | Checked by |
+|---|---|---|---|
+| GIT-04 NEW | MUST | Every repository has the `develop`, `preprod` and `master` branches. `develop` is the default branch. All three are protected. | review |
+| GIT-05 NEW | MUST | Work branches are named with the ticket ID and a short lowercase description with hyphens: `feature/<ticket-id>-<short-description>` (for example `feature/JIRA-123-add-user-authentication`), `bugfix/<ticket-id>-<short-description>` (for example `bugfix/JIRA-789-fix-login-error`), and `hotfix/<version>-<short-description>` (for example `hotfix/1.2.3-security-vulnerability`). | review |
+
+### 17.5 Branch workflow NEW
+
+1. **Feature development.** Create the feature or bugfix branch from `develop`. Finish development and tests. Open a pull request to merge it back into `develop`, and merge after review approval.
+2. **Pre-production validation.** Merge `develop` into `preprod` when it is ready for release. Fix any issues in a feature or bugfix branch, merge it into `develop`, and then into `preprod`. Do the final validation in a production-like environment (REL-02).
+3. **Production release.** Merge `preprod` into `master`. Tag the release with a version number (for example `v1.2.3`), and follow the release checklist (18.5).
+
+| ID | Level | Rule | Checked by |
+|---|---|---|---|
+| GIT-06 NEW | MUST | Changes move `develop` → `preprod` → `master`, in that order, without skipping a stage. Fixes found in a later stage go through a feature or bugfix branch into `develop` and are promoted again. | review |
+| GIT-07 NEW | MUST | Every production release on `master` is tagged with its version (`vMAJOR.MINOR.PATCH`, for example `v1.2.3`), and the tag matches the version heading in `CHANGELOG.md` (GIT-12). | review |
+| GIT-08 NEW | MUST | A hotfix branch is created from `master` and merged back into `master` by pull request, then tagged. Merge `master` back into `preprod` and `develop` straight after, so the fix is not lost in the next release. | review |
+
+### 17.6 Branch protection and reviews NEW
+
+| ID | Level | Rule | Checked by |
+|---|---|---|---|
+| GIT-09 NEW | MUST | No direct pushes to `develop`, `preprod` or `master`. All changes go through pull requests with the required reviews. | review |
+| GIT-10 NEW | MUST | Merging into `develop` needs at least 1 reviewer approval. Merging into `preprod` or `master` needs at least 2 reviewer approvals. | review |
+| GIT-11 NEW | MUST | Every pull request passes the CI pipeline checks before it is merged (AUTO-01, TST-06), and automated tests pass on all protected branches. | review |
+
+### 17.7 New repository checklist NEW
+
+When you create a new repository:
+
+- [ ] Create the repository with the correct name format (GIT-01 to GIT-03).
+- [ ] Add a README, a `.gitignore` and a license, as needed.
+- [ ] Create the `develop` branch and make it the default.
+- [ ] Create the `master` and `preprod` branches.
+- [ ] Set up the branch protection rules and required reviews (GIT-09, GIT-10).
+- [ ] Set up the CI/CD pipelines you need, including the automatic checks (17.2).
+- [ ] Add `CHANGELOG.md` (GIT-12) and `CLAUDE.md` (WK-03).
+- [ ] Write the repository-specific details in the README.
+
+### 17.8 Changelog NEW
+
+| ID | Level | Rule | Checked by |
+|---|---|---|---|
+| GIT-12 NEW | MUST | Each repository keeps a `CHANGELOG.md` in the Keep a Changelog 1.1.0 format. It records significant changes: major features, bug fixes, breaking changes and deprecations. Add entries under `Unreleased` in the same pull request as the change; at release, move them under the new version heading. | review |
+
+```markdown
+# Changelog
+
+## [Unreleased]
+### Added
+- Approval status on Sales Invoice (JIRA-123)
+
+## [1.2.3] - 2026-12-10
+### Fixed
+- Login error for portal users (JIRA-789)
+### Deprecated
+- `get_invoice_summary` API; use `get_invoice_totals` instead
 ```
 
 ## 18. Working on a project
@@ -964,7 +1047,7 @@ semgrep --config .semgrep/ --config r/frappe <changed files>   # or as configure
 | ID | Level | Rule | Checked by |
 |---|---|---|---|
 | VER-01 NEW | MUST | Declare the supported Frappe range in `pyproject.toml`, for example `[tool.bench.frappe-dependencies] frappe = ">=15.0.0,<17.0.0"`. | review |
-| VER-02 NEW | MUST | Keep one branch per Frappe major version (`version-15`, `version-16`) when the code cannot be the same for both. Fixes are made on the oldest supported branch and carried forward. | review |
+| VER-02 NEW | MUST | The standard branches (17.4) track the Frappe major version the project runs on. When the app must also support an older major and the code cannot be the same for both, keep a protected maintenance branch for it (`version-15`) created from `master`; fixes needed on both go through a pull request to each. | review |
 | VER-03 NEW | MUST | CI shows deprecation warnings (for example `PYTHONWARNINGS=default::DeprecationWarning`). Each warning is v17 work: fix it in the PR that touches the code, or open a ticket. | review |
 | VER-04 NEW | MUST | **v17 ⚠** All rules marked v17 are followed in every new or changed line on v15 and v16 projects. Section 20.2 lists them. | review |
 
@@ -1077,7 +1160,7 @@ Use this table when reviewing a pull request or checking an existing app. Rules 
 | Python habits | PY-13–21, PY-31–34 | List defaults, shadowed built-ins, `global`, unused code, missing type hints, naming, user ID used as e-mail. |
 | Schema, patches, fixtures | SCH-01–07, SQL-07, DB-06, CF-01–05, NAM-01–05 | Patches safe to run twice and in the right section; `modified` bumped; fixtures filtered; indexes in code; naming. |
 | Tests | TST-01–11 | Real tests for new DocTypes and non-trivial fixes; negative permission tests; right base class and names; run on the test site; CI green. |
-| Git, CI and done | FMT-01–08, AUTO-01–03 | Branch and commit names; small diff; migrate, tests, pre-commit and semgrep actually run. |
+| Git, CI and done | FMT-01–08, AUTO-01–03, GIT-01–12 | Repository and branch names; PR targets the right branch with the required approvals; changelog entry; commit names; small diff; migrate, tests, pre-commit and semgrep actually run. |
 | hooks.py | HK-01–06, CUS-10 | Duplicate keys, unchecked `"*"` events, heavy hooks on busy DocTypes, missing `required_apps`, `has_permission` return values. |
 | Release | REL-01–05, VER-01–04 | Backup, staging migration, maintenance mode, rollback plan; supported version range declared. |
 
@@ -1121,7 +1204,7 @@ The author ticks these before asking for review. The reviewer confirms them.
 - [ ] Schema changes have patches that are safe to run twice, in the right `patches.txt` section, and were tested on real data; hand-edited JSON has a new `modified`; custom fields created in code; fixtures are filtered.
 - [ ] Tests added for new DocTypes and non-trivial fixes, including negative permission tests; customisations tested with the setting on and off; v16 test names in v16 code; run on the test site.
 - [ ] No dead code: no commented-out code, unused imports or functions, `print()` or old APIs. No v17 findings.
-- [ ] Done: migrate clean, tests pass, pre-commit and semgrep pass. Branch and commit names follow FMT-07.
+- [ ] Done: migrate clean, tests pass, pre-commit and semgrep pass. Branch named by GIT-05, PR targets `develop` (or `master` for a hotfix), commit names follow FMT-07, and `CHANGELOG.md` has an entry under Unreleased.
 
 ## Appendix B. Glossary
 
@@ -1188,6 +1271,9 @@ pre-commit run --files <changed files>
 - Done = migrate clean + tests pass + pre-commit + semgrep pass. Run them, don't assume.
 
 ## Git
-- Branch feat/<desc> or fix/<desc>. Conventional commits: fix: ..., feat: ...
+- Repository: {{REPO_NAME}} (<privacy>-<client>-<project> or <privacy>-frappe-<project>)
+- Branches: develop (default) -> preprod -> master. No direct pushes; PRs only.
+- Work branches: feature/<ticket-id>-<desc>, bugfix/<ticket-id>-<desc>, hotfix/<version>-<desc>
+- Conventional commits: fix: ..., feat: ... | Add a CHANGELOG.md entry under Unreleased.
 - Never commit site_config.json, keys or .env.
 ````
