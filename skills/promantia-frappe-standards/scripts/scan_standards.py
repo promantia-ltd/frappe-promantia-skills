@@ -33,7 +33,7 @@ LEVELS = {
 	"JS-14": "MUST", "MR-5": "MUST", "JS-05": "MUST",
 	"TR-01": "MUST", "SEC-21": "MUST", "SEC-23": "MUST", "SEC-24": "MUST", "SEC-27": "MUST",
 	"SQL-14": "MUST", "SQL-15": "MUST", "PY-20": "MUST", "PY-34": "MUST", "JS-19": "MUST",
-	"HK-06": "MUST", "TST-11": "MUST", "CF-01": "MUST", "DB-06": "MUST", "VER-01": "MUST",
+	"HK-06": "MUST", "TST-11": "MUST", "PF-11": "MUST", "CF-01": "MUST", "DB-06": "MUST", "VER-01": "MUST",
 }
 TITLES = {
 	"SQL-01": "Raw frappe.db.sql (use Query Builder)",
@@ -93,6 +93,7 @@ TITLES = {
 	"JS-19": "Hand-built /app/ Desk URL (v16 uses /desk)",
 	"HK-06": "has_permission hook can return None (v16 denies access)",
 	"TST-11": "v17: FrappeTestCase / test_dependencies / frappe.flags.in_test (v16 code)",
+	"PF-11": "v17: frappe.cache() call (deprecated in v16; use frappe.cache)",
 	"CF-01": "Custom Field shipped as a fixture (create it in code)",
 	"DB-06": "Unfiltered Custom Field / Property Setter fixture",
 	"VER-01": "pyproject.toml does not declare the supported Frappe range",
@@ -109,6 +110,7 @@ V17_TEXT = [
 	("TST-11", re.compile(r"\bFrappeTestCase\b|^\s*test_dependencies\s*=|\bflags\.in_test\b")),
 	("PY-34", re.compile(r"recipients\s*=\s*\[?[^\n]*\b(\w+\.owner|session\.user|modified_by)\b")),
 	("JS-19", re.compile(r"[\"'`]/app/")),
+	("PF-11", re.compile(r"\bfrappe\.cache\(\s*\)")),
 ]
 BUILTINS = {"list", "dict", "filter", "type", "id", "str", "map", "set", "input", "max", "min", "sum", "object", "format"}
 

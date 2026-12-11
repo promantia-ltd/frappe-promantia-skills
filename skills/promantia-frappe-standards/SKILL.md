@@ -88,13 +88,19 @@ def update_item_quantities(material_request: str, updated_items: list):
 
 **Permissions (9.4).** Role permissions in the DocType JSON (PERM-01). Sensitive fields on permlevel 1 or higher (PERM-02). `permission_query_conditions` and `has_permission` agree (PERM-03). `read_only`, `hidden` and `depends_on` are not enforced on the server, so protect such fields in `validate` or with a permlevel (SEC-20). Script reports apply the user's permissions, including User Permissions (SEC-22). Never give permissions to the All role (SEC-24). A `has_permission` hook always ends with an explicit `return True` or `return False`: on v16, None denies access (HK-06).
 
-**Queries (SQL-01 to SQL-15).** Use Query Builder for anything beyond a simple ORM call. Never build SQL text with f-strings, `.format()`, `%` or `+`. Never put user input into `Field()` or `DocType()`. A search function for a Link field must have `@frappe.validate_and_sanitize_search_inputs`, because a direct call to the method skips the framework's cleaning. Pass `order_by` whenever the result depends on order: the default sort is `modified desc` on v15 and `creation desc` on v16 (SQL-14). No SQL text such as `"sum(qty) as total"` in `get_all` / `get_list` fields; it fails on v16 (SQL-15).
+**Queries (SQL-01 to SQL-15).** Use Query Builder for anything beyond a simple ORM call. Never build SQL text with f-strings, `.format()`, `%` or `+`. Never put user input into `Field()` or `DocType()`. A search function for a Link field must have `@frappe.validate_and_sanitize_search_inputs`, because a direct call to the method skips the framework's cleaning. Pass `order_by` whenever the result depends on order: when the DocType sets no sort field, the default is `modified desc` on v15 and `creation desc` on v16 (SQL-14). No SQL text such as `"sum(qty) as total"` in `get_all` / `get_list` fields; it fails on v16 (SQL-15).
 
 **Saving data (TX-01 to TX-18).**
-- No `frappe.db.commit()` or full rollback in controllers, hooks, whitelisted methods, reports or tests. On v16 a commit in a document hook raises an error; methods, reports, tests and all of v15 are still unprotected.
+- No `frappe.db.commit()` or full rollback in controllers, hooks, whitelisted methods, reports or tests. On v16 a commit inside a `doc_events` handler is ignored with a warning, not an error; controller methods, mixins, whitelisted methods, reports, tests and all of v15 are unprotected.
 - If writes are lost in a GET request, use `methods=["POST"]`, not a commit.
 - In scheduler and enqueued jobs, a broad `except Exception` is allowed only with `frappe.db.rollback()` before `frappe.log_error()`.
 - Send mail and call other systems after commit (`enqueue_after_commit=True` or `frappe.db.after_commit`).
+
+**Caching (PF-01, PF-09 to PF-12).**
+- Use Frappe's caches, never a home-made cache in `frappe.local` or `frappe.flags`. For settings and other data read often, use `frappe.cache.get_value` / `hget` with a `generator`, and key names that start with the app name.
+- Clear the key with `hdel` / `delete_value` in `on_update`, `on_trash` and `after_rename`, inside `frappe.db.after_commit.add(...)`. Don't refresh it with `hset` from the hook: Redis is not rolled back, so a failed save leaves unsaved values in the cache (PF-10).
+- Write `frappe.cache.hget(...)`, not `frappe.cache().hget(...)`: deprecated on v16, removed in v17 (PF-11, v17 ⚠). On v15 `hdel` takes one key.
+- A whitelisted method that returns cached data checks permission first (PF-12).
 
 **Hooks (PY-25 to PY-38, HK-02, HK-05).**
 - Checks go in `validate`. Side effects go in `on_submit`/`on_update`.
@@ -120,7 +126,7 @@ def update_item_quantities(material_request: str, updated_items: list):
 **JS (JS-01 to JS-19).** A JS `validate` or `before_save` that *sets* field values (for example forcing currency or exchange rate) breaks JS-05 and MR-2 (MUST), not only JS-06 (AVOID). It silently changes saved data for desk users, and documents made by the API, data import or the mobile app skip it. Move it to the Python controller.
 - Set filters with `frm.set_query` in `setup`.
 - Use `frm`, never `cur_frm`.
-- Never name a helper after a field or a standard event: every key in the object runs as an event handler (JS-17). In `doctype_js` for standard or other apps' DocTypes, prefix helpers with the app name (JS-18).
+- Never name a helper after a field or a standard event: every key in the object runs as an event handler (JS-17). In `doctype_js` for standard or other apps' DocTypes, prefix a helper with the app name only when the standard Frappe/ERPNext or another app's script for that DocType already has a helper or event with the same name; otherwise keep the plain name (JS-18).
 - Never build Desk URLs by hand (`"/app/" + doctype`); v16 uses `/desk`. Use `frappe.set_route`, `get_url_to_form` or `get_form_link` (JS-19).
 - Make one server call for all rows.
 - Wrap every message in `__()`.
@@ -183,7 +189,7 @@ Use this for compliance reports and audits.
 5. Raise a separate finding only when breaking a rule has a real effect (security, wrong data, performance, an upgrade break, or a maintenance trap such as copies that have drifted apart). Pure style stays in the table.
 6. Summarise as counts per section, the list of MUST rules broken, and the v16 upgrade and v17 ⚠ work (section 20).
 
-Watch for clashing IDs. The standards' caching and profiling rules PF-01 to PF-08 share names with audit findings that use a PF- prefix. Say which one you mean.
+Watch for clashing IDs. The standards' caching and profiling rules PF-01 to PF-12 share names with audit findings that use a PF- prefix. Say which one you mean.
 
 ## Frappe behaviours that cause real bugs
 
@@ -195,7 +201,7 @@ Section 19 of the reference lists 32 of them. The ones that most often decide a 
 - GET requests roll back their writes.
 - A job commits its work even after a caught error.
 - `frappe.throw` inside `try/except Exception` is swallowed.
-- `sendmail(now=True)` sends before the save finishes, and on v15 it also commits.
+- `sendmail(now=True)` sends before the save finishes, and it also commits (on v16 the commit is ignored only inside a `doc_events` handler).
 - `db.set_value`/`db_set` skip validation, hooks, permissions and Version history.
 - `get_all`, `get_value`, `exists`, `count` and Query Builder skip permissions; `get_list` checks them. Report role permissions decide only who opens a report, not which rows it shows.
 - `frm.call` on a controller method checks only read permission.
@@ -205,7 +211,7 @@ Section 19 of the reference lists 32 of them. The ones that most often decide a 
 - Fixtures overwrite the live records on every migrate. A Notification switched off on the live site comes back on if the fixture says enabled, and Customize Form changes to shipped Custom Fields are lost.
 - Test rollback happens per test class, not per test.
 - `log_error` arguments changed order in v14: positional calls put the traceback in the title.
-- **v16:** a commit inside a document hook raises an error; default sort is `creation desc`; Single values are typed; a `has_permission` hook returning None denies access.
+- **v16:** a commit inside a `doc_events` handler is ignored with a warning (no error); `frappe.cache()` is deprecated, use `frappe.cache`; the classic print builder and wkhtmltopdf are deprecated; default sort is `creation desc`; Single values are typed; a `has_permission` hook returning None denies access.
 - **v17 ⚠:** new users get a random ID, not their e-mail.
 
 ## Lessons from real audits
