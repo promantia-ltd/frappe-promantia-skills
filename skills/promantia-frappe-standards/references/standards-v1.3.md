@@ -4,9 +4,9 @@ Full text of the standards, converted from the PDF original. Owner: Promantia ER
 
 Search this file by rule ID (for example `SEC-06`) or by section number. Rules new or changed in 1.3 carry `NEW` or `CHANGED` after the ID. Version marks: `v15`, `v16`, and `v17 ⚠` for v17-critical rules (section 1.5). The last column of each rule table says who checks the rule (section 1.6).
 
-Status: draft. Confirm the v16 and v17 behaviour notes on a v16 bench before approval.
+Status: draft. The v16 notes were checked on 10 December 2026 against the Frappe 16.24.2 and 16.54.0 source and a live v16 site, and compared with Frappe 15.129. The v17 notes are not yet checked on a v17 bench.
 
-Changes in 1.3: version marks for v15 / v16 and v17-critical flags; new Section 20 (version differences) and a "Checked by" column on every rule; v16 changes: `extend_doctype_class` mixins, commit blocked in hooks, aggregate dicts in `fields`, default sort, typed Single values, `has_permission` return, `/desk` routes, classic print formats, test class names; v17: user IDs are not e-mails; lifecycle table with naming, rename, delete and discard; JS helper naming; translation rules (4.3); custom fields in code (5.7); permissions design (9.4) and ten new security rules; `order_by`; `log_error` keywords; patch sections; per-class test rollback and negative permission tests; naming guidelines (15.2); automatic checks (17.2); performance tools and DuckDB for very large reports (8.4); version support and release checklist (18.4, 18.5); repository naming, branch structure and workflow, branch protection, repository checklist and changelog (17.3–17.8).
+Changes in 1.3: version marks for v15 / v16 and v17-critical flags; new Section 20 (version differences) and a "Checked by" column on every rule; v16 changes: `extend_doctype_class` mixins, commits ignored in doc_events handlers, aggregate dicts in `fields`, default sort, typed Single values, `has_permission` return, `/desk` routes, classic print builder and wkhtmltopdf deprecated, test class names; v17: user IDs are not e-mails; lifecycle table with naming, rename, delete and discard; JS helper naming; translation rules (4.3); custom fields in code (5.7); permissions design (9.4) and ten new security rules; `order_by`; `log_error` keywords; patch sections; per-class test rollback and negative permission tests; naming guidelines (15.2); automatic checks (17.2); performance tools and DuckDB for very large reports (8.4); version support and release checklist (18.4, 18.5); repository naming, branch structure and workflow, branch protection, repository checklist and changelog (17.3–17.8); Redis cache rules for settings and other data read often (PF-09 to PF-12), with `frappe.cache()` deprecated in v16.
 
 Changes in 1.2: Query Builder required for queries; when a commit is allowed; mass assignment and GET/POST rules; stricter `ignore_permissions`; monkey-patching banned; `db_set` allowed in a document's own post-save hooks; ERPNext number and date rules; test base class per version; project workflow, Git and AI assistant setup (Section 18).
 
@@ -247,7 +247,7 @@ def update_item_quantities(material_request: str, updated_items: list): ...
 | JS-03 CHANGED | MUST | Put helpers inside the parent form's `frm.events` and call them with `frm.events.helper(frm, …)`, also from child table events. `frm.events` is shared by every app that adds code to the form and keeps only the last function with a given name (see JS-17, JS-18). | review |
 | JS-04 | MUST | Use the `frm` parameter. Never use `cur_frm`. | semgrep |
 | JS-17 NEW | MUST | Never give a helper the name of a field or a standard event. Every key in the object runs as an event handler, so a helper called `customer` also runs (with only `frm`) whenever the customer field changes. | review |
-| JS-18 NEW | MUST | In `doctype_js` for standard or other apps' DocTypes, prefix every helper with the app name (`myapp_update_buttons`), so it cannot replace, or be replaced by, an ERPNext helper with the same name. | review |
+| JS-18 NEW | MUST | In `doctype_js` for standard or other apps' DocTypes, check each helper name against the standard Frappe/ERPNext and other apps' scripts for that DocType. Prefix it with the app name (`myapp_update_buttons`) only when a helper or event with the same name already exists there, so it cannot replace, or be replaced by, that one. A name that exists nowhere else keeps its plain, descriptive form: do not prefix by default. | review |
 
 ```javascript
 const CHECKLIST_TABLES = ["check_list_contracts", "check_list_scope"];
@@ -276,7 +276,7 @@ frappe.ui.form.on("Milestone Item", {
     end_date(frm, cdt, cdn) { frm.events.update_duration(frm, cdt, cdn); },
 });
 
-// In doctype_js for a standard DocType: prefix helpers (JS-18)
+// In doctype_js for a standard DocType: prefix a helper only when ERPNext already has one with that name (JS-18)
 frappe.ui.form.on("Sales Invoice", {
     refresh(frm) { frm.events.myapp_update_buttons(frm); },
     myapp_update_buttons(frm) { ... },
@@ -299,7 +299,7 @@ frappe.ui.form.on("Sales Invoice", {
 | JS-14 | MUST | Wrap every message in `__()`, with placeholders: `__("Cannot delete Milestone {0}", [no])`. Follow 4.3. | semgrep |
 | JS-15 | MUST | Never put user-typed text straight into the page HTML. Escape it first, to prevent script injection (XSS). Don't "fix" it by stripping characters. This includes messages (SEC-21). | review |
 | JS-16 | MUST | Call a document's own method with `frm.call("method")`. Use `frappe.call` with a dotted path only for module-level functions. Every call must point to a real whitelisted method. | review |
-| JS-19 NEW | MUST | Never build Desk URLs by hand (`"/app/" + doctype`), in JS, e-mail templates, Notifications, print formats or integration payloads. **v16** Desk routes move from `/app` to `/desk`. Use `frappe.set_route(...)` / `frappe.utils.get_form_link(...)` in JS and `frappe.utils.get_url_to_form(...)` / `get_url_to_list(...)` in Python; they return the right route on both versions. | review |
+| JS-19 NEW | MUST | Never build Desk URLs by hand (`"/app/" + doctype`), in JS, e-mail templates, Notifications, print formats or integration payloads. **v16** Desk routes move from `/app` to `/desk`. Old `/app/...` links still redirect, but don't rely on that. Use `frappe.set_route(...)` / `frappe.utils.get_form_link(...)` in JS and `frappe.utils.get_url_to_form(...)` / `get_url_to_list(...)` in Python; they return the right route on both versions. | review |
 
 ### 4.3 Translations
 
@@ -475,7 +475,7 @@ def after_install():
 | SQL-01 | MUST | Every query beyond a simple ORM call goes through `frappe.qb`. No new `frappe.db.sql`, unless Query Builder truly cannot express it (for example a CTE). Then use `%s` parameters and add a comment explaining why. | review |
 | SQL-02 | MUST | Never build SQL with f-strings, `.format()`, `%` or `+`. That allows SQL injection. | semgrep |
 | SQL-11 | MUST | Use functions from `frappe.query_builder.functions` (`Sum`, `Count`, `IfNull`, `Coalesce`) and `Case` from `frappe.query_builder`, not SQL text. No raw strings in `.where()`, and never put user input into `Field()` or `DocType()`. | review |
-| SQL-15 NEW | MUST | No SQL text in the `fields` of `get_all` / `get_list`. **v16** They are built on Query Builder, so `"sum(qty) as total"` no longer works; the v16 form is `{"SUM": "qty", "as": "total"}`. **v15** the dict form may not exist. For code that must run on both, write aggregates with `frappe.qb`. | semgrep |
+| SQL-15 NEW | MUST | No SQL text in the `fields` of `get_all` / `get_list`. **v16** They are built on Query Builder, so `"sum(qty) as total"` is rejected ("SQL functions are not allowed as strings in SELECT"); the v16 form is `{"SUM": "qty", "as": "total"}`. **v15** The dict form does not exist. For code that must run on both, write aggregates with `frappe.qb`. | semgrep |
 | SQL-04 | SHOULD | If you are already changing lines with raw SQL, convert them to Query Builder. Don't rewrite untouched code in the same PR. | review |
 | SQL-03 | MUST | In script reports, filters come from the user. Never paste them into SQL text. Reports must also apply permissions (SEC-22). | review |
 | SQL-12 | MUST | Query Builder, `get_all`, `get_value`, `exists` and `count` all skip permissions. In user-facing APIs and reports, check permission first and read lists with `get_list`. | review |
@@ -508,7 +508,7 @@ frappe.get_all("Stock Ledger Entry", fields=["item_code", {"SUM": "actual_qty", 
 | SQL-08 | MUST | Let the database do totals and counts (Query Builder `Sum`, `Count`). Don't fetch all rows to add them up in Python. Never use `len(frappe.get_all(...))` to count. | review |
 | SQL-09 | MUST | In user requests, always limit queries: no `limit=0`, no `fields=["*"]`. Add a date range for tables that keep growing. | review |
 | SQL-10 | SHOULD | Replace `get_value(a) or get_value(b)` with one query where possible. | review |
-| SQL-14 NEW | MUST | When the result depends on order (`get_value` with filters that can match several rows, `limit`, "latest" or "first" lookups, ordered lists), always pass `order_by`. Don't rely on the default sort: **v15** `modified desc`, **v16** `creation desc`. This applies to `get_all`, `get_list`, `get_value` and `qb.get_query`. | review |
+| SQL-14 NEW | MUST | When the result depends on order (`get_value` with filters that can match several rows, `limit`, "latest" or "first" lookups, ordered lists), always pass `order_by`. Don't rely on the default sort. It is the DocType's own sort field, and when the DocType sets none: **v15** `modified desc`, **v16** `creation desc`. This applies to `get_all`, `get_list`, `get_value` and `qb.get_query`. | review |
 
 ## 7. Saving data safely (transactions)
 
@@ -521,7 +521,7 @@ frappe.get_all("Stock Ledger Entry", fields=["item_code", {"SUM": "actual_qty", 
 | Background or scheduled job | Saved if it finishes. If you catch an error and carry on, half-done work is saved. |
 | Patch | Saved after it finishes. |
 | Test CHANGED | Undone at the end of each test class, not after each test. Tests in the same class see each other's data (TST-03). |
-| Document hooks **v16** NEW | Frappe raises an error if `frappe.db.commit()` is called inside a document hook. On v15 nothing stops it. |
+| Document hooks **v16** NEW | Inside a `doc_events` handler, Frappe ignores `frappe.db.commit()` and `frappe.db.rollback()` and only issues a Python warning; it does not raise an error. Controller methods and `extend_doctype_class` mixins are not covered. On v15 nothing stops it. |
 | `frappe.db.after_commit` | Runs only after the save succeeds. Good place for e-mails and API calls. |
 
 ### 7.2 Don't commit or roll back yourself
@@ -530,7 +530,7 @@ A commit in the middle of the work makes everything before it permanent. If a la
 
 | ID | Level | Rule | Checked by |
 |---|---|---|---|
-| TX-01 CHANGED | MUST | Don't call `frappe.db.commit()` or a full `frappe.db.rollback()` in controllers, doc_events, `validate` / `on_submit` hooks, whitelisted methods, reports or tests (it breaks the test rollback). Frappe commits and rolls back for you. **v16** Frappe now raises an error for a commit inside a document hook; whitelisted methods, reports, tests and all of v15 are still not protected, so reviewers and semgrep still check it. | semgrep |
+| TX-01 CHANGED | MUST | Don't call `frappe.db.commit()` or a full `frappe.db.rollback()` in controllers, doc_events, `validate` / `on_submit` hooks, whitelisted methods, reports or tests (it breaks the test rollback). Frappe commits and rolls back for you. **v16** Inside a `doc_events` handler Frappe ignores the commit and only issues a warning, so the code silently does not do what it says. Controller methods, mixins, whitelisted methods, reports, tests and all of v15 are not protected, so reviewers and semgrep still check it. | semgrep |
 | TX-11 | MUST | Writes lost in a GET request? Use `@frappe.whitelist(methods=["POST"])`, not a commit. | review |
 | TX-12 | MUST | A background job needs data written in this request? Use `frappe.enqueue(..., enqueue_after_commit=True)`, not a commit. | review |
 | TX-13 | MUST | Need to undo only part of the work? Use `frappe.db.savepoint()` and `frappe.db.rollback(save_point=...)`, not a full rollback. | review |
@@ -610,10 +610,59 @@ These are fine in a background job with a known, small amount of data. In a user
 
 | ID | Level | Rule | Checked by |
 |---|---|---|---|
-| PF-01 | MUST | Use Frappe's caches (`@request_cache`, `@redis_cache`, `@site_cache`, `get_cached_doc`, `get_cached_value`). Check which ones exist in the project's Frappe version. Never build your own cache in `frappe.local` or `frappe.flags`; it goes out of date and causes bugs. | review |
+| PF-01 CHANGED | MUST | Use Frappe's caches (`@request_cache`, `@redis_cache`, `@site_cache`, `get_cached_doc`, `get_cached_value`, and `frappe.cache` for your own keys, PF-09). Check which ones exist in the project's Frappe version. Never build your own cache in `frappe.local` or `frappe.flags`; it goes out of date and causes bugs. | review |
 | PF-02 | SHOULD | Use `@site_cache` rarely; it uses server memory. Don't cache things that are already fast. | review |
 | PF-03 | SHOULD | For slow code you cannot fix: first try to remove it, then run it less often, then cache it. | review |
 | PF-04 | AVOID | Leaving debug `frappe.log_error` calls in code that runs often. | review |
+| PF-09 NEW | SHOULD | For data the app reads often and that changes rarely (settings, mappings, a record's default values), keep a copy in Redis with `frappe.cache`. Use `get_value` / `set_value` / `delete_value` for one value, and `hget` / `hset` / `hdel` for one value per record in a hash. Pass a `generator` to `get_value` / `hget`, so a miss reads the database and fills the cache. Start key names with the app name (`"my_app:project_dimensions"`). If no hook clears the key, set `expires_in_sec`. | review |
+| PF-10 NEW | MUST | Clear a cached value whenever its source changes: in `on_update`, `on_trash` and `after_rename` of the source DocType. Delete the key (`hdel` / `delete_value`) and let the next read fill it again; don't write the new value from the hook with `hset`. Redis is not part of the database transaction, so a value written in `on_update` stays even if the save rolls back. Register the delete with `frappe.db.after_commit.add(...)`, so it runs only after the save commits. | review |
+| PF-11 NEW | MUST | **v17 ⚠** Write `frappe.cache.hget(...)`, not `frappe.cache().hget(...)`. **v16** Calling `frappe.cache()` is deprecated and prints a warning; it is removed in v17. `frappe.cache` works on v15 and v16. **v15** `hdel` takes one key; pass a list only on v16. | semgrep |
+| PF-12 NEW | MUST | Data read from the cache skips permission checks. A whitelisted method that returns cached data checks permission first, like any other API (SEC-01). Don't change a dict returned by `hget` or `get_value`: it is the same object that is cached for the rest of the request. | review |
+
+```python
+# my_app/accounting/project_dimensions.py
+PROJECT_DIMENSIONS_CACHE = "my_app:project_dimensions"
+DIMENSION_FIELDS = ["cost_center", "department", "custom_profit_center as profit_center"]
+
+@frappe.whitelist(methods=["GET"])
+def get_project_dimensions(project: str) -> dict:
+    """Return a project's accounting dimensions, from the cache when possible."""
+    if not project:
+        return {}
+    frappe.has_permission("Project", "read", project, throw=True)  # PF-12
+    return frappe.cache.hget(  # PF-11: frappe.cache, not frappe.cache()
+        PROJECT_DIMENSIONS_CACHE,
+        project,
+        generator=lambda: fetch_project_dimensions(project),
+    )
+
+def fetch_project_dimensions(project: str) -> dict:
+    """Read a project's accounting dimensions from the database."""
+    values = frappe.db.get_value("Project", project, DIMENSION_FIELDS, as_dict=True)
+    return values or {}
+
+def clear_project_dimensions_cache(doc, method=None, old_name=None, *args):
+    """Project on_update / on_trash / after_rename: drop the cached row after commit."""
+    names = [name for name in (doc.name, old_name) if name]
+
+    def clear():
+        for name in names:  # one key per call: v15 hdel takes a single key
+            frappe.cache.hdel(PROJECT_DIMENSIONS_CACHE, name)
+
+    frappe.db.after_commit.add(clear)  # PF-10
+
+# hooks.py
+CLEAR_PROJECT_CACHE = "my_app.accounting.project_dimensions.clear_project_dimensions_cache"
+doc_events = {
+    "Project": {
+        "on_update": CLEAR_PROJECT_CACHE,
+        "on_trash": CLEAR_PROJECT_CACHE,
+        "after_rename": CLEAR_PROJECT_CACHE,
+    }
+}
+```
+
+> **Why delete instead of refresh:** a hook that calls `hset` with the new values writes to Redis before the save commits. If the save then fails, the cache keeps values that were never saved, and other users read them until the next change. Deleting the key after the commit is always safe: the next read loads the saved row.
 
 ### 8.4 Finding slow code NEW
 
@@ -799,7 +848,7 @@ except PazyAPIError:
 | DRY-06 | SHOULD | If the same query appears in several places with small changes, make it one function with parameters. | review |
 | DRY-07 | SHOULD | If several DocTypes need the same hook, register one shared function for each of them instead of copying it. | review |
 | DRY-08 | AVOID | Copying standard reports or print formats. Copies miss Frappe's fixes. Extend or configure instead. | review |
-| DRY-09 NEW | SHOULD | **v16** Classic print formats are deprecated. Build new print formats with the approach the team has standardised on for v16, and list existing classic formats as upgrade work in assessments. | review |
+| DRY-09 NEW | SHOULD | **v16** The classic Print Format Builder and the wkhtmltopdf and WeasyPrint PDF generators are deprecated and will be removed in v17. Build new print formats in the new Print Format Builder and set the PDF generator to Chrome. In assessments, list formats that still use the classic builder or wkhtmltopdf as upgrade work. | review |
 
 > Note: Small style problems are listed in review comments but don't block a merge. They block a merge only when they cause a real problem: slow code, a security hole, wrong results, or copies that have drifted apart.
 
@@ -848,7 +897,7 @@ Based on the ERPNext wiki Naming, Form Design and Model Design guidelines. These
 | TST-02 | MUST | Every non-trivial bug fix comes with a test that fails without the fix. | review |
 | TST-03 CHANGED | MUST | Tests give the same result every time: no random, `freeze_time` for dates. Create test data in `setUp`; don't depend on site data or on other tests. Rollback happens once per test class, so tests in one class see each other's data: create shared data in `setUpClass`, give per-test records unique names, and never assert on counts or totals that other tests in the class can change. | review |
 | TST-04 | MUST | Use the test base class for the project's Frappe version (table below). | review |
-| TST-11 NEW | MUST | **v17 ⚠** On v16 code, use the v16 names: `IntegrationTestCase` / `UnitTestCase`, `EXTRA_TEST_RECORD_DEPENDENCIES` and `frappe.in_test`. `FrappeTestCase`, `test_dependencies` and `frappe.flags.in_test` are deprecated in v16 and removed in v17. This includes app code that checks whether it runs in a test. | semgrep |
+| TST-11 NEW | MUST | **v17 ⚠** On v16 code, use the v16 names: `IntegrationTestCase` / `UnitTestCase`, `EXTRA_TEST_RECORD_DEPENDENCIES` and `frappe.in_test`. `FrappeTestCase`, `test_dependencies` and `frappe.flags.in_test` are deprecated in v16 and removed in v17. This includes app code that checks whether it runs in a test. Only `test_dependencies` prints a deprecation warning; `FrappeTestCase` and `frappe.flags.in_test` don't, so find them with semgrep, not from CI output. | semgrep |
 | TST-09 | MUST | Run tests only on the test site (enable it once with `bench --site <test-site> set-config allow_tests true`). Never on the dev site. Never commit inside a test. | review |
 | TST-10 NEW | MUST | Every whitelisted method has at least one negative test: call it as a user without the required role or document permission and assert that it raises `frappe.PermissionError`. Cover both list and document access where PERM-03 applies. | test |
 | TST-05 | MUST | If you had to change an old test's assertions to make your PR pass, explain why in the PR. It often means you broke something. | review |
@@ -903,7 +952,7 @@ Frappe maintains `frappe/semgrep-rules`, and the app template from `bench new-ap
 | PY-10 / PY-12 long or deeply nested functions | ruff `C901`, `PLR0915` |
 | PY-30 too many parameters | ruff `PLR0913` |
 | TX-01, JS-04, HK-01, SEC-02, SEC-03, CUS-11, SQL-02, most of 4.3 | frappe/semgrep-rules |
-| LED-10, NT-04, TR-01, ERR-04 (keywords), SEC-21, SEC-23, PY-20, SQL-15, TST-11 | Promantia semgrep rules |
+| LED-10, NT-04, TR-01, ERR-04 (keywords), SEC-21, SEC-23, PY-20, SQL-15, TST-11, PF-11 | Promantia semgrep rules |
 
 ```yaml
 rules:
@@ -920,6 +969,12 @@ rules:
     severity: ERROR
     message: "NT-04: sendmail(now=True) sends before the save finishes. Let it go through the Email Queue."
     pattern: frappe.sendmail(..., now=True, ...)
+
+  - id: promantia-no-cache-call
+    languages: [python]
+    severity: ERROR
+    message: "PF-11: frappe.cache() is deprecated in v16 and removed in v17. Use frappe.cache."
+    pattern: frappe.cache()
 ```
 
 ### 17.3 Repository names NEW
@@ -1097,7 +1152,7 @@ These have caused real bugs, or will after an upgrade. Keep them in mind when wr
 | 26 NEW | Fixtures are imported again on every migrate. | Client changes made in Customize Form are overwritten (5.7). |
 | 27 NEW | Test rollback happens per test class. | Tests in one class see each other's data (TST-03). |
 | 28 NEW | `log_error` argument order changed in v14. | Positional calls put the traceback in the title (ERR-04). |
-| 29 NEW | **v16** The default sort is `creation desc` instead of `modified desc`. | Code relying on the default order returns other rows after an upgrade (SQL-14). |
+| 29 NEW | **v16** If the DocType sets no sort field, the default sort is `creation desc` instead of `modified desc`. | Code relying on the default order returns other rows after an upgrade (SQL-14). |
 | 30 NEW | **v16** `get_value` on a Single DocType returns typed values. | `== "1"` checks silently stop matching (PY-20). |
 | 31 NEW | **v16** A `has_permission` hook that returns None denies access. | Users are locked out after the upgrade (HK-06). |
 | 32 NEW | **v17 ⚠** New users get a random ID, not their e-mail, as their name. | `owner` / `session.user` used as an e-mail stops working for new users (PY-34). |
@@ -1110,15 +1165,15 @@ Every place where the rules depend on the Frappe version. Use it when writing co
 
 | Area | v15 | v16 | What to do | Rule |
 |---|---|---|---|---|
-| Commit in a document hook | Allowed; silently commits | Raises an error | Remove commits; still check methods, reports, tests | TX-01 |
-| `sendmail(now=True)` | Sends and commits | Sends, no commit | Don't use it in hooks on either version | NT-04 |
+| Commit in a document hook | Allowed; silently commits | Ignored with a warning, in doc_events handlers only | Remove commits; still check controllers, mixins, methods, reports, tests | TX-01 |
+| `sendmail(now=True)` | Sends and commits | Sends and commits; the commit is ignored inside a doc_events handler | Don't use it in hooks on either version | NT-04 |
 | Changing a controller | `override_doctype_class`; last app wins | `extend_doctype_class` mixins; override class must inherit the original | Mixins on v16 | CUS-07, CUS-12 |
 | Aggregates in `get_all` fields | `"sum(qty) as total"` | `{"SUM": "qty", "as": "total"}` | Use `frappe.qb` for code on both | SQL-15 |
-| Default sort order | `modified desc` | `creation desc` | Always pass `order_by` when order matters | SQL-14 |
+| Default sort order | `modified desc` | `creation desc` | Always pass `order_by` when order matters; the DocType's sort field comes first | SQL-14 |
 | `get_value` on a Single | Often a string (`"1"`) | Typed (`1`) | `cint()` / `get_cached_doc` | PY-20 |
 | `has_permission` returning None | Allowed | Denied | Always return True / False | HK-06 |
 | Desk routes | `/app/...` | `/desk/...` | `get_url_to_form`, `set_route` | JS-19 |
-| Print formats | Classic formats | Classic formats deprecated | New formats in the v16 approach | DRY-09 |
+| Print formats | Classic builder; wkhtmltopdf | Classic builder, wkhtmltopdf and WeasyPrint deprecated; removed in v17 | New Print Format Builder; Chrome PDF generator | DRY-09 |
 | Test base class and names | `FrappeTestCase`, `test_dependencies`, `frappe.flags.in_test` | `IntegrationTestCase` / `UnitTestCase`, `EXTRA_TEST_RECORD_DEPENDENCIES`, `frappe.in_test` | v16 names in v16 code | TST-04, TST-11 |
 
 ### 20.2 v17-critical checks v17 ⚠
@@ -1131,9 +1186,10 @@ These will break on v17. Follow them now on every v15 and v16 project, in all ne
 | Old test base class | `FrappeTestCase` | `IntegrationTestCase` / `UnitTestCase` (v16 code) | TST-11 |
 | Old test dependency name | `test_dependencies` | `EXTRA_TEST_RECORD_DEPENDENCIES` (v16 code) | TST-11 |
 | Old test flag | `frappe.flags.in_test`, in tests and app code | `frappe.in_test` (v16 code) | TST-11 |
+| Old cache call | `frappe.cache()` | `frappe.cache` (works on v15 and v16) | PF-11 |
 | Deprecation warnings | Warnings in CI output | Fix or ticket each one | VER-03 |
 
-> Before relying on an exact detail of the v16 and v17 behaviour above, confirm it on a bench of the project's version (rule 5: don't guess). These notes are collected from release notes and team review and will be updated as Frappe changes.
+> The v16 notes above were checked on 10 December 2026 against the Frappe 16.24.2 and 16.54.0 source and a live v16 site. Before relying on an exact detail of the v17 behaviour, confirm it on a v17 bench (rule 5: don't guess). These notes will be updated as Frappe changes.
 
 ## 21. Review checklist by area
 
@@ -1145,14 +1201,14 @@ Use this table when reviewing a pull request or checking an existing app. Rules 
 | Hooks | PY-25–29, PY-35–38, HK-05 | Checks in `validate`; `db_set` only in post-save hooks; no `doc.save()` in own hooks; no reloading the doc; rename, delete and discard handled. |
 | Size | PY-10–12, PY-30, 14.1 | Long functions, long files, deep nesting, too many parameters. |
 | Logic in JS | JS-05–07, DRY-02 | Calculations, `frappe.throw`, `validate` or `before_save` in JS files and Client Scripts. |
-| JS helpers and routes | JS-17–19 | No helper named after a field; helpers prefixed in `doctype_js`; no hand-built `/app/` URLs. |
+| JS helpers and routes | JS-17–19 | No helper named after a field; in `doctype_js`, a helper whose name already exists in the standard or another app's script for that DocType is prefixed with the app name, other helpers are not; no hand-built `/app/` URLs. |
 | Old APIs and versions | Rule 5, JS-04, JS-08, JS-10, Section 20 | `cur_frm`, `$c_obj`, `get_query`, `add_fetch`, `async: false`; APIs not in the project's version; every v17 check. |
 | Messages and translations | ERR-01–04, JS-14, TR-01–03, SEC-21 | Text without `_()` / `__()`; f-strings in `_()`; split sentences; translated text in logic; unescaped user data; vague titles. |
 | Customisation | CUS-01–12, NT-01–05, 5.7 | Off switch on every override and notification; mixins on v16; no monkey-patching or copied core code; `super()` called; custom fields created in code. |
 | Hard-coded values | CUS-06, LED-11, DRY-04, DB-03 | Company, warehouse, account, naming series, role names or e-mail addresses in code. |
 | Queries | SQL-01–15 | Query Builder, not raw SQL; no f-strings in SQL; `get_list` in APIs; no None filters; safe bulk deletes; `order_by` where order matters; no SQL text in `fields`. |
 | Saving data | TX-01–18 | `commit()` / `rollback()` outside allowed places; broad `except`; `frappe.throw` inside `try`; instant e-mails or API calls during a save. |
-| Performance | P1–P15, PF-01–08 | Database calls, saves or list searches inside loops; server calls per row in JS; very large reports on DuckDB or Prepared Report. |
+| Performance | P1–P15, PF-01–12 | Database calls, saves or list searches inside loops; server calls per row in JS; very large reports on DuckDB or Prepared Report; Redis cache keys cleared after commit, `frappe.cache` not `frappe.cache()`, permission checked before returning cached data. |
 | Security | SEC-01–30 | Every whitelisted method: permission check (write check in controller methods), type hints, GET/POST declared, `get_list`, no mass assignment, `ignore_permissions` only for system records, no `set_user("Administrator")`, rate limits, HMAC on webhooks, secure tokens. |
 | Permissions | PERM-01–04, SEC-20, SEC-22, SEC-24, HK-06 | Permissions in JSON; permlevels for sensitive fields; list and document checks agree; read-only fields protected on the server; reports apply User Permissions; nothing for the All role. |
 | ERPNext | LED-01–11 | No direct ledger inserts; `flt` with precision; no `datetime.now()`; no raw float comparisons. |
@@ -1190,7 +1246,7 @@ Use this table when reviewing a pull request or checking an existing app. Rules 
 The author ticks these before asking for review. The reviewer confirms them.
 
 - [ ] Controller methods and events come first, in run order; helpers below; whitelisted methods last. Rename, delete and discard handled where relevant.
-- [ ] No business logic or checks in JS; everything works when the document is created through the API. JS helpers not named after fields, and prefixed in `doctype_js`.
+- [ ] No business logic or checks in JS; everything works when the document is created through the API. JS helpers not named after fields; in `doctype_js`, a helper is prefixed with the app name only when the standard or another app's script for that DocType already has that name (JS-18).
 - [ ] Every override and notification has an on/off setting, falls back to standard, and is documented. Mixins on v16. No monkey-patching or copied core code.
 - [ ] No company, warehouse, account, naming series, role, user or e-mail values in code. User IDs never used as e-mail addresses.
 - [ ] Queries use Query Builder, not raw SQL; no f-strings in SQL; no None or empty filters on update or delete; `order_by` where order matters.
